@@ -1,0 +1,272 @@
+\begingroup
+
+\section{Semantic Strength and Reachability Exactness}
+\label{app:semantic-exactness}
+
+A verified invariant may establish the original target while retaining
+additional information about program behavior. We examine this information
+through two complementary properties: whether the invariant is strictly
+stronger than the original target obligation, and whether it characterizes
+the reachable loop-head states exactly. We define both properties, prove the
+correctness of the exactness certificate, and audit the inferred invariants.
+
+\subsection{Definitions and Semantic Context}
+\label{app:semantic-definitions}
+
+We follow Appendix~\ref{app:formal-method} and write a loop as
+\(\mathcal L=(\mathsf{Init},B,S)\), where \(\mathsf{Init}\) describes its
+initial loop-head states, \(B\) is its guard, and
+\(S\subseteq\Sigma\times\Sigma\) describes one normally completing
+loop-body execution. Define the loop-head transition relation by
+\begin{equation}
+T_{\mathcal L}(\sigma,\sigma')
+\iff B(\sigma)\land S(\sigma,\sigma').
+\label{eq:semantic-transition}
+\end{equation}
+The loop head precedes the guard check, so reachable states in which the
+guard is false are also included. When an invariant refers to entry values,
+we extend the state with immutable entry snapshots. These snapshots remain
+unchanged under \(T_{\mathcal L}\); a predecessor and its successor therefore
+refer to the same entry context.
+
+For the retained clause set \(C\), define the effective invariant
+\begin{equation}
+J_C(\sigma)=K(\sigma)\land I(C)(\sigma),
+\label{eq:semantic-effective-invariant}
+\end{equation}
+where \(I(C)=\bigwedge_{c\in C}c\), and \(K\) contains the applicable entry
+conditions, facts about unchanged variables, and type bounds.
+
+\begin{definition}[Reachable loop-head states]
+\label{def:semantic-reachability}
+Let
+\begin{align}
+\mathcal R_0&=\{\sigma\in\Sigma:\mathsf{Init}(\sigma)\},\notag\\
+\mathcal R_{k+1}&=\mathcal R_k\cup
+\{\sigma'\in\Sigma:\exists\sigma\in\mathcal R_k,
+T_{\mathcal L}(\sigma,\sigma')\},\notag\\
+\operatorname{Reach}_{\mathcal L}&=\bigcup_{k\in\mathbb N}\mathcal R_k.
+\label{eq:semantic-reachability}
+\end{align}
+Thus \(\operatorname{Reach}_{\mathcal L}\) contains states reached by finite
+execution prefixes, including zero-step executions; it does not require
+loop termination.
+\end{definition}
+
+\paragraph{Strictness relative to the target.}
+Using the target relations from Appendix~\ref{app:formal-loop-verification},
+the target obligation expressed at the loop head is
+\begin{equation}
+Q_{\mathcal G}(\sigma)=
+\bigwedge_{(\ell,g)\in\mathcal G}
+\forall\sigma':\bigl(R_\ell(\sigma,\sigma')\Rightarrow g(\sigma')\bigr).
+\label{eq:semantic-target}
+\end{equation}
+Future nondeterministic choices are quantified within this obligation,
+rather than fixed as components of the current state. Let
+\(H_{\mathcal G}\) be the common comparison context: \(K\) together with
+the applicable target-path condition. For an error-label assertion, the
+obligation expresses avoidance of the error path.
+
+\begin{definition}[Strictness]
+\label{def:semantic-strictness}
+The inferred invariant is strictly stronger than the target obligation under
+\(H_{\mathcal G}\) when
+\begin{align}
+&\exists\sigma:\ H_{\mathcal G}(\sigma)\land I(C)(\sigma),\notag\\
+&\forall\sigma:\ H_{\mathcal G}(\sigma)\land I(C)(\sigma)
+\Rightarrow Q_{\mathcal G}(\sigma),\notag\\
+&\exists\sigma:\ H_{\mathcal G}(\sigma)\land Q_{\mathcal G}(\sigma)
+\land\neg I(C)(\sigma).
+\label{eq:semantic-strictness}
+\end{align}
+\end{definition}
+
+The first condition excludes an inconsistent invariant-context conjunction.
+The second establishes the target obligation; the third shows that the
+target does not capture all information expressed by the invariant. The
+audit requires \(H_{\mathcal G}\land I(C)\) to be satisfiable,
+\(H_{\mathcal G}\land I(C)\land\neg Q_{\mathcal G}\) to be unsatisfiable,
+and \(H_{\mathcal G}\land Q_{\mathcal G}\land\neg I(C)\) to be satisfiable.
+The last witness need not be reachable: it demonstrates that the target
+obligation admits a state excluded by the invariant.
+
+\begin{definition}[Reachability-exact invariant]
+\label{def:semantic-exactness}
+The effective invariant \(J_C\) is reachability-exact if
+\begin{equation}
+\{\sigma\in\Sigma:J_C(\sigma)\}=\operatorname{Reach}_{\mathcal L}.
+\label{eq:semantic-exactness}
+\end{equation}
+\end{definition}
+
+Exactness requires both that every reachable state satisfies the invariant
+and that every state satisfying the invariant is reachable. Establishment
+and preservation prove the first inclusion. We certify the second through
+well-founded predecessor coverage.
+
+\subsection{Exactness Certification}
+\label{app:exactness-certification}
+
+\begin{definition}[Well-founded predecessor coverage]
+\label{def:semantic-predecessor}
+Let \((W,\prec)\) be well-founded: every nonempty subset of \(W\) has a
+\(\prec\)-minimal element. A predicate \(J\) satisfies well-founded
+predecessor coverage if there exists a map
+\(\rho:\{\sigma:J(\sigma)\}\to W\) such that
+\begin{equation}
+\begin{split}
+\forall\sigma:\quad J(\sigma)\land\neg\mathsf{Init}(\sigma)
+\Rightarrow\exists\tau:\;&J(\tau)\land T_{\mathcal L}(\tau,\sigma)\\
+&{}\land\rho(\tau)\prec\rho(\sigma).
+\end{split}
+\label{eq:semantic-predecessor}
+\end{equation}
+\end{definition}
+
+Every noninitial state admitted by \(J\) must have a legal predecessor
+within \(J\) with a smaller rank. The guard is required at the predecessor
+\(\tau\), since \(T_{\mathcal L}(\tau,\sigma)=B(\tau)\land S(\tau,\sigma)\).
+
+\begin{theorem}[Exactness from well-founded predecessor coverage]
+\label{thm:semantic-exactness}
+Suppose \(J\) satisfies establishment and preservation:
+\begin{align}
+&\forall\sigma:\ \mathsf{Init}(\sigma)\Rightarrow J(\sigma),\notag\\
+&\forall\sigma,\sigma':\ J(\sigma)\land T_{\mathcal L}(\sigma,\sigma')
+\Rightarrow J(\sigma').
+\label{eq:semantic-induction}
+\end{align}
+If \(J\) also satisfies Equation~\eqref{eq:semantic-predecessor} for a
+well-founded relation \((W,\prec)\), then
+\(\{\sigma:J(\sigma)\}=\operatorname{Reach}_{\mathcal L}\).
+\end{theorem}
+
+\begin{proof}[Proof of Theorem~\ref{thm:semantic-exactness}]
+We prove both inclusions. Establishment gives
+\(\mathcal R_0\subseteq\{\sigma:J(\sigma)\}\). If every state in
+\(\mathcal R_k\) satisfies \(J\), preservation ensures that every successor
+added to \(\mathcal R_{k+1}\) also satisfies \(J\). Induction on \(k\) gives
+\(\operatorname{Reach}_{\mathcal L}\subseteq\{\sigma:J(\sigma)\}\).
+
+For the converse, suppose
+\(U=\{\sigma:J(\sigma)\}\setminus\operatorname{Reach}_{\mathcal L}\)
+is nonempty. By well-foundedness, the nonempty set
+\(\{\rho(\sigma):\sigma\in U\}\) has a minimal element. Choose
+\(\sigma\in U\) with that rank. Every initial state is reachable, so
+\(\neg\mathsf{Init}(\sigma)\). Equation~\eqref{eq:semantic-predecessor}
+supplies \(\tau\) satisfying
+\[
+J(\tau),\qquad T_{\mathcal L}(\tau,\sigma),\qquad
+\rho(\tau)\prec\rho(\sigma).
+\]
+If \(\tau\) is reachable, appending \(T_{\mathcal L}(\tau,\sigma)\) to a
+finite path reaching \(\tau\) makes \(\sigma\) reachable, contradicting
+\(\sigma\in U\). Otherwise \(\tau\in U\), contradicting the minimality
+of \(\rho(\sigma)\). Hence \(U\) is empty, proving the reverse inclusion.
+\end{proof}
+
+Well-foundedness is essential. Consider a loop initialized with \(x=0\)
+whose guard is always true and whose body leaves \(x\) unchanged. The
+predicate \(x=0\lor x=1\) is inductive, and the unreachable state \(x=1\)
+has itself as a predecessor. Predecessor existence alone therefore does not
+establish exactness; the decreasing rank excludes such unreachable cycles.
+The theorem concerns finite paths to admitted states. It does not require
+all forward transitions to decrease the rank and does not establish loop
+termination.
+
+\begin{proposition}[Semantic sufficiency for loop-head properties]
+\label{prop:semantic-sufficiency}
+If \(J_C\) is reachability-exact, then for every state predicate \(P\),
+\begin{equation}
+\bigl(\forall\sigma\in\operatorname{Reach}_{\mathcal L}:P(\sigma)\bigr)
+\iff\bigl(\forall\sigma:J_C(\sigma)\Rightarrow P(\sigma)\bigr).
+\label{eq:semantic-sufficiency}
+\end{equation}
+\end{proposition}
+\begin{proof}[Proof of Proposition~\ref{prop:semantic-sufficiency}]
+Substitute \(\operatorname{Reach}_{\mathcal L}=\{\sigma:J_C(\sigma)\}\)
+from Definition~\ref{def:semantic-exactness} into the left-hand side.
+\end{proof}
+
+An exact effective invariant thus retains all information needed to entail
+valid loop-head state properties under the same semantics and context.
+Properties at other locations additionally use the corresponding execution
+relations, as in Appendix~\ref{app:formal-loop-verification}.
+
+\paragraph{SMT certification.}
+The audit checks establishment and preservation by ruling out their
+counterexamples. For a bounded integer variable \(l\le v\le u\), it searches
+both predecessor orientations, corresponding to ranks \(v-l\) and \(u-v\)
+over mathematical integers. The bounds in \(K\) establish nonnegativity,
+so the ranking domain is \((\mathbb N,<)\). Predecessor coverage requires
+unsatisfiability of
+\begin{equation}
+\begin{split}
+J_C(\sigma)\land\neg\mathsf{Init}(\sigma)\land
+\neg\exists\tau:\bigl[&J_C(\tau)\land B(\tau)\land S(\tau,\sigma)\\
+&{}\land\rho(\tau)<\rho(\sigma)\bigr].
+\end{split}
+\label{eq:semantic-pred-counterexample}
+\end{equation}
+Entry snapshots remain fixed when constructing predecessors. If all states
+satisfying \(J_C\) are initial, predecessor coverage is vacuous. Unknown
+results and timeouts do not certify exactness; failure to find a rank does
+not establish non-exactness.
+
+\subsection{Experimental Results}
+\label{app:semantic-results}
+
+We audit the frozen final invariants from CRAFT@16 using GPT-5-nano
+with reasoning disabled on 832 programs, comparing target-hidden and target-visible generation with
+the remaining settings held fixed. Each configuration uses its own saved
+response pool; both use the same semantic audit and proof budgets.
+
+The audit models defined executions over 32-bit scalar integers, including
+type bounds, signed-arithmetic definedness conditions, and unsigned
+wraparound. Entry and frame facts are incorporated into the effective
+invariant. Saved SMT obligations are rechecked with Z3, using a common
+15-second exactness-search budget and an 8-second replay timeout.
+
+\begin{table}[htbp]
+\centering
+
+
+\small
+\caption{{Semantic audit of CRAFT@16. Percentages use the
+program count in the corresponding row. The final two rows compare the
+same programs verified by both configurations.}}
+\label{tab:semantic-exactness}
+\renewcommand{\tablepadding}{6pt}
+\begin{tabular}{llrrr}
+\toprule
+\rowcolor{algobg}
+\headcell{Evaluated subset} & \headcell{Generation} & \headcell{Programs} & \headcell{Certified strict} & \headcell{Certified exact}\\
+\midrule
+Verified in each arm & Target-hidden & 602 & 395 (65.61\%) & 301 (50.00\%)\\
+ & Target-visible & 672 & 444 (66.07\%) & 288 (42.86\%)\\
+\midrule
+Verified in both arms & Target-hidden & 578 & 374 (64.71\%) & 290 (50.17\%)\\
+ & Target-visible & 578 & 380 (65.74\%) & 279 (48.27\%)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The target-hidden invariants retain information beyond the original target
+in 395 verified programs. In 301 programs, the effective invariant is
+certified reachability-exact, providing the semantic guarantee of
+Proposition~\ref{prop:semantic-sufficiency}. Providing targets increases
+verification of the original goals from 602 to 672 programs (72.36\% to
+80.77\%). On the same 578 jointly verified programs, target-hidden
+generation yields 11 more certified exact invariants, a difference of
+1.90 percentage points.
+
+Providing targets improves verification of the specified goals, whereas
+target-hidden generation yields a slightly higher rate of certified
+reachability-exact invariants on the same jointly verified programs. This
+suggests that target-visible generation tends to focus on establishing the
+supplied goals, while target-hidden generation can favor more general
+invariants that capture the loop's reachable states more completely.
+\endgroup
+\arrayrulecolor{black}
+\clearpage
